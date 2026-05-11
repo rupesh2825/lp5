@@ -1,75 +1,62 @@
 #include <iostream>
 #include <vector>
+#include <stack>
 #include <omp.h>
 
 using namespace std;
 
 const int MAX = 100000;
-
 vector<int> graph[MAX];
 bool visited[MAX];
 
-// Parallel DFS Function
-void parallelDFS(int node) {
+void dfs(int node) {
+	stack<int> s;
+	s.push(node);
 
-    // Critical section to avoid race condition
-    #pragma omp critical
-    {
-        if (visited[node])
-            return;
+	while (!s.empty()) {
+    	int curr_node = s.top();
 
-        visited[node] = true;
-        cout << node << " ";
-    }
+    	if (!visited[curr_node]) {
+        	visited[curr_node] = true;
+		
+    	s.pop();
+	cout<<curr_node<<" ";
 
-    // Explore neighbors in parallel
-    for (int i = 0; i < graph[node].size(); i++) {
-
-        int neighbor = graph[node][i];
-
-        if (!visited[neighbor]) {
-
-            #pragma omp task
-            parallelDFS(neighbor);
-        }
-    }
-
-    #pragma omp taskwait
+        	#pragma omp parallel for
+        	for (int i = 0; i < graph[curr_node].size(); i++) {
+            	int adj_node = graph[curr_node][i];
+            	if (!visited[adj_node]) {
+                	s.push(adj_node);
+            	}
+        	}
+    	}
+	}
 }
 
-// ─────────────────────────────────────────
-// MAIN
-// ─────────────────────────────────────────
 int main() {
+	int n, m, start_node;
+	cout<<"Enter no. of Node,no. of Edges and Starting Node of graph:\n";
+	cin >> n >> m >> start_node;
+         //n: node,m:edges
+        cout<<"Enter pair of node and edges:\n";
 
-    int n, m, start;
+	for (int i = 0; i < m; i++) {
+    	int u, v;
+    	cin >> u >> v;
+    	
+//u and v: Pair of edges
+    	graph[u].push_back(v);
+    	graph[v].push_back(u);
+	}
 
-    cout << "Enter number of nodes, edges, and start node: ";
-    cin >> n >> m >> start;
+	#pragma omp parallel for
+	for (int i = 0; i < n; i++) {
+    	visited[i] = false;
+	}
 
-    cout << "Enter " << m << " edges (u v):\n";
+	dfs(start_node);
 
-    for (int i = 0; i < m; i++) {
+	
 
-        int u, v;
-        cin >> u >> v;
-
-        graph[u].push_back(v);
-        graph[v].push_back(u); // Undirected graph
-    }
-
-    cout << "\nParallel DFS Traversal: ";
-
-    // Start parallel region
-    #pragma omp parallel
-    {
-        #pragma omp single
-        {
-            parallelDFS(start);
-        }
-    }
-
-    cout << endl;
-
-    return 0;
+	return 0;
 }
